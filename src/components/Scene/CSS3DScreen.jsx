@@ -26,24 +26,14 @@ const PC_SCALE = 0.1    // scale de la <primitive>
 const WORLD_W = MESH_W * PC_SCALE   // 0.288
 const WORLD_H = MESH_H * PC_SCALE   // 0.204
 
-// Taille de l'OS (px CSS). Proportions = celles de l'OUVERTURE du cadre
-// plastique du Commodore (mesurée en vue écran : 930 × 665 px, coins arrondis
-// r ≈ 23 px), et non celles du verre bombé (Object_19) : l'OS remplit
-// exactement l'ouverture, sans déborder sur le cadre.
 export const SCREEN_DOM_W = 1280
-export const SCREEN_DOM_H = 917
-// Rayon des coins de l'OS = coins de l'ouverture du cadre (≈ 23 px écran)
-const SCREEN_CORNER_PX = 30
+export const SCREEN_DOM_H = Math.round(SCREEN_DOM_W * MESH_H / MESH_W)  // ≈ 906
 
 const CSS3D_SCALE = WORLD_W / SCREEN_DOM_W
 
-// CSS3DObject : reculé dans le modèle (au niveau du verre)
+// CSS3DObject : reculé dans le modèle pour que le cadre plastique masque les bords
 const CSS3D_PUSH_BACK = -0.015          // vers l'intérieur du modèle (négatif)
-// La couche CSS (OS) est affichée PAR-DESSUS le canvas WebGL : le cadre ne
-// peut pas masquer un débordement. L'OS est donc mis à la taille exacte de
-// l'ouverture du cadre (ancienne valeur 1.10 : 4 % trop large, coins carrés
-// visibles sur le cadre).
-const CSS3D_SCALE_BOOST = 1.055
+const CSS3D_SCALE_BOOST = 1.10          // 10 % plus grand → déborde sous le cadre
 
 // Occulteur : légèrement vers la caméra (perce le canvas sans z-fighting)
 const OCC_FRONT_Z = 0.004
@@ -119,9 +109,6 @@ export function CSS3DScreen({ screenMesh, isFocused, onScreenLeave, powered = tr
       height:     SCREEN_DOM_H + 'px',
       overflow:   'hidden',
       background: '#000',
-      // Coins arrondis comme l'ouverture du cadre du Commodore (l'iframe et
-      // les reflets de la vitre sont découpés avec)
-      borderRadius: SCREEN_CORNER_PX + 'px',
     })
 
     // Pas de src ici : l'OS n'est chargé qu'à l'allumage (`powered`, après
@@ -195,7 +182,7 @@ export function CSS3DScreen({ screenMesh, isFocused, onScreenLeave, powered = tr
 
     // ── 3. CSS3DObject ────────────────────────────────────────────────
     const obj = new CSS3DObject(container)
-    // À la taille de l'ouverture du cadre (voir CSS3D_SCALE_BOOST)
+    // 10 % plus grand : le HTML déborde sous le cadre plastique du Commodore
     obj.scale.setScalar(CSS3D_SCALE * CSS3D_SCALE_BOOST * CSS_WORLD_SCALE)
     cssScene.current.add(obj)
     cssObject.current = obj

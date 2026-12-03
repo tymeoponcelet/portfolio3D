@@ -75,7 +75,7 @@ function createRoundedRectGeometry(w, h, r) {
 }
 
 // ── Composant ─────────────────────────────────────────────────────
-export function CSS3DScreen({ screenMesh, isFocused, onScreenLeave }) {
+export function CSS3DScreen({ screenMesh, isFocused, onScreenLeave, powered = true }) {
   const { gl, camera, scene, invalidate } = useThree()
   const cssRenderer  = useRef(null)
   const cssScene     = useRef(new THREE.Scene())
@@ -111,8 +111,9 @@ export function CSS3DScreen({ screenMesh, isFocused, onScreenLeave }) {
       background: '#000',
     })
 
+    // Pas de src ici : l'OS n'est chargé qu'à l'allumage (`powered`, après
+    // START). Avant, l'écran reste noir (container en background #000).
     const iframe = document.createElement('iframe')
-    iframe.src                 = `${import.meta.env.BASE_URL}os.html`
     iframe.style.width         = '100%'
     iframe.style.height        = '100%'
     iframe.style.border        = 'none'
@@ -231,6 +232,17 @@ export function CSS3DScreen({ screenMesh, isFocused, onScreenLeave }) {
       occMat.dispose()
     }
   }, [screenMesh, gl, scene])
+
+  // ── Allumage : l'OS (≈ 330 Ko) se charge et démarre après START ──
+  // Il ne concurrence plus le chargement de la scène, et son écran de
+  // démarrage Windows 95 + le carillon sont visibles pendant l'arrivée.
+  useEffect(() => {
+    const iframe = iframeRef.current
+    if (!powered || !iframe || iframe.dataset.powered) return
+    iframe.dataset.powered = '1'
+    iframe.src = `${import.meta.env.BASE_URL}os.html`
+    invalidate()
+  }, [powered, screenMesh, invalidate])
 
   // ── Redimensionnement ─────────────────────────────────────────────
   useEffect(() => {

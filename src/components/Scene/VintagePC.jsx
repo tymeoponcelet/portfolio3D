@@ -13,7 +13,7 @@ import { CSS3DScreen } from './CSS3DScreen'
 import { useBakedScene } from './bakedAssets'
 import { SCREEN_MESH_NAME } from '../../constants/screen'
 
-export function VintagePC({ onMonitorEnter, onMonitorLeave, onScreenLeave, isFocused }) {
+export function VintagePC({ onMonitorEnter, onMonitorLeave, onScreenLeave, isFocused, powered }) {
   const { scene, nodes } = useBakedScene('computer')
   const setScreenRef    = useWindowStore((s) => s.setScreenRef)
   const setScreenCenter = useWindowStore((s) => s.setScreenCenter)
@@ -89,7 +89,7 @@ export function VintagePC({ onMonitorEnter, onMonitorLeave, onScreenLeave, isFoc
 
       {/* ── Overlay HTML : OS sur l'écran CRT via iframe (technique Henry) ── */}
       {screenMesh && (
-        <CSS3DScreen screenMesh={screenMesh} isFocused={isFocused} onScreenLeave={onScreenLeave} />
+        <CSS3DScreen screenMesh={screenMesh} isFocused={isFocused} onScreenLeave={onScreenLeave} powered={powered} />
       )}
     </primitive>
   )

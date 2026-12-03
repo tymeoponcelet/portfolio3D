@@ -146,13 +146,17 @@ function MouseFollowCam({ active, ccRef }) {
     _goalPos.set(p[0] + m.x * FOLLOW.pos.x, p[1] - m.y * FOLLOW.pos.y, p[2])
     _goalTgt.set(t[0] + m.x * FOLLOW.tgt.x, t[1] - m.y * FOLLOW.tgt.y, t[2])
     if (!cur.current) cur.current = { pos: camera.position.clone(), tgt: new THREE.Vector3(...t) }
-    const dt = Math.min(delta, 0.1)        // pas de saut après un onglet en pause
-    cur.current.pos.lerp(_goalPos, 1 - Math.exp(-dt * FOLLOW.posRate))
-    cur.current.tgt.lerp(_goalTgt, 1 - Math.exp(-dt * FOLLOW.tgtRate))
     const { pos, tgt } = cur.current
+    // Caméra arrivée (écart < 0,1 mm) : on ne touche plus à CameraControls.
+    // Chaque setLookAt déclenche un événement « update » que drei transforme
+    // en nouvelle image : appelé à chaque image, il faisait tourner le rendu
+    // en boucle à la fréquence maximale de l'écran, même souris immobile.
+    if (pos.distanceToSquared(_goalPos) < 1e-8 && tgt.distanceToSquared(_goalTgt) < 1e-8) return
+    const dt = Math.min(delta, 0.1)        // pas de saut après un onglet en pause
+    pos.lerp(_goalPos, 1 - Math.exp(-dt * FOLLOW.posRate))
+    tgt.lerp(_goalTgt, 1 - Math.exp(-dt * FOLLOW.tgtRate))
     cc.setLookAt(pos.x, pos.y, pos.z, tgt.x, tgt.y, tgt.z, false)
-    // Tant que la caméra n'a pas rejoint la souris, on demande une image de plus
-    if (pos.distanceToSquared(_goalPos) > 1e-8 || tgt.distanceToSquared(_goalTgt) > 1e-8) invalidate()
+    invalidate()                           // pas encore arrivée : une image de plus
   })
 
   return null
@@ -377,6 +381,7 @@ export function Scene() {
             onMonitorLeave={handleMonitorLeave}
             onScreenLeave={zoomOut}
             isFocused={isFocused}
+            powered={introStarted}   // l'OS démarre sur l'écran après START
           />
         </Suspense>
 
@@ -408,6 +413,9 @@ export function Scene() {
           // stabiliser la caméra quelques images après le zoom ; sans rendu,
           // le trou de l'écran restait figé au mauvais endroit (écran invisible).
           mode={(introStarted && isIntro) || isAnimating ? 'boost' : 'auto'}
+          // Vue écran : le chat et la lune sont hors champ → aucune image au
+          // repos ; l'OS (iframe) garde toute la carte graphique.
+          idleFps={isFocused ? 0 : 15}
         />
       </Canvas>
 

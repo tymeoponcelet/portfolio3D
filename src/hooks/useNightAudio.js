@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react'
+import { useProgress } from '@react-three/drei'
 
 const FADE    = 4      // secondes de crossfade entry→ambient et entre les boucles
 const AMB_VOL = 0.6
@@ -14,14 +15,32 @@ export function useNightAudio() {
     const load = (url) =>
       fetch(url).then(r => r.arrayBuffer()).then(ab => ctx.decodeAudioData(ab))
 
-    Promise.all([
-      load(`${import.meta.env.BASE_URL}sounds/entry.ogg`),
-      load(`${import.meta.env.BASE_URL}sounds/ambient.ogg`),
-    ]).then(([entry, ambient]) => {
-      bufsRef.current = { entry, ambient }
-    }).catch(() => {})
+    // Les sons (≈ 290 Ko) ne sont téléchargés qu'une fois la scène 3D chargée :
+    // avant, ils lui prenaient de la bande passante et retardaient START.
+    // play() attend les sons s'ils ne sont pas encore prêts.
+    let started = false
+    const startLoading = () => {
+      if (started) return
+      started = true
+      unsubscribe()
+      clearTimeout(fallback)
+      Promise.all([
+        load(`${import.meta.env.BASE_URL}sounds/entry.ogg`),
+        load(`${import.meta.env.BASE_URL}sounds/ambient.ogg`),
+      ]).then(([entry, ambient]) => {
+        bufsRef.current = { entry, ambient }
+      }).catch(() => {})
+    }
+    const sceneLoaded = (s) => s.total > 0 && !s.active && s.loaded >= s.total
+    const unsubscribe = useProgress.subscribe((s) => { if (sceneLoaded(s)) startLoading() })
+    const fallback = setTimeout(startLoading, 8000)   // filet de sécurité
+    if (sceneLoaded(useProgress.getState())) startLoading()
 
-    return () => ctx.close().catch(() => {})
+    return () => {
+      unsubscribe()
+      clearTimeout(fallback)
+      ctx.close().catch(() => {})
+    }
   }, [])
 
   // ── Boucle ambient : un passage avec fade-in, fade-out FADE s avant la fin,

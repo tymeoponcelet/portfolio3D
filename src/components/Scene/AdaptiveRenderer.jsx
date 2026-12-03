@@ -8,13 +8,15 @@ import { useThree } from '@react-three/fiber'
 //   'boost'  → 60 FPS en continu (intro, animations caméra)
 //   'paused' → aucun rendu WebGL hors invalidation (caméra figée sur l'écran :
 //              l'OS vit dans l'iframe, la scène 3D n'a rien à recalculer)
-//   'auto'   → 60 FPS quand CameraControls bouge, 15 FPS au repos
+//   'auto'   → 60 FPS quand CameraControls bouge, `idleFps` au repos (15 par
+//              défaut, pour la respiration du chat ; 0 = aucune image au repos)
 // Onglet caché → rendu coupé.
-export function AdaptiveRenderer({ cameraControlsRef, mode = 'auto' }) {
+export function AdaptiveRenderer({ cameraControlsRef, mode = 'auto', idleFps = 15 }) {
   const { invalidate, set } = useThree()
   const intervalRef = useRef(null)
   const restingRef  = useRef(false)
   const modeRef     = useRef(mode)
+  const idleFpsRef  = useRef(idleFps)
 
   const apply = useCallback(() => {
     // Un seul intervalle à la fois (l'ancienne version en empilait un par
@@ -34,14 +36,15 @@ export function AdaptiveRenderer({ cameraControlsRef, mode = 'auto' }) {
 
     set({ frameloop: 'demand' })
     invalidate()
-    // 15 FPS ≈ 67 ms entre deux images
-    if (m === 'auto') intervalRef.current = setInterval(() => invalidate(), 67)
+    const fps = idleFpsRef.current
+    if (m === 'auto' && fps > 0) intervalRef.current = setInterval(() => invalidate(), 1000 / fps)
   }, [invalidate, set])
 
   useEffect(() => {
     modeRef.current = mode
+    idleFpsRef.current = idleFps
     apply()
-  }, [mode, apply])
+  }, [mode, idleFps, apply])
 
   useEffect(() => {
     const controls = cameraControlsRef.current
